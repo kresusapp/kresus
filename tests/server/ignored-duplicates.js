@@ -45,6 +45,17 @@ const world = {
             currency: 'EUR',
             importDate: new Date('2020-01-01T00:00:00.000Z'),
         },
+        {
+            id: 1,
+            accessId: 0,
+            vendorAccountId: 'ignored-duplicates-test-account-2',
+            type: 'account-type.checking',
+            initialBalance: 0,
+            balance: 0,
+            label: 'Autre compte test',
+            currency: 'EUR',
+            importDate: new Date('2020-01-01T00:00:00.000Z'),
+        },
     ],
     transactions: [
         {
@@ -65,13 +76,37 @@ const world = {
             date: new Date('2020-05-05T00:00:00.000Z'),
             importDate: new Date('2020-05-06T00:00:00.000Z'),
         },
+        {
+            accountId: 1,
+            type: 'type.card',
+            label: 'Courses',
+            rawLabel: 'Courses',
+            amount: -42,
+            date: new Date('2020-06-10T00:00:00.000Z'),
+            importDate: new Date('2020-06-10T00:00:00.000Z'),
+        },
+        {
+            accountId: 1,
+            type: 'type.card',
+            label: 'Courses',
+            rawLabel: 'Courses',
+            amount: -42,
+            date: new Date('2020-06-11T00:00:00.000Z'),
+            importDate: new Date('2020-06-12T00:00:00.000Z'),
+        },
     ],
 };
+
+function sortedPair(a, b) {
+    return [a, b].sort((x, y) => x - y);
+}
 
 describe('ignored duplicates', () => {
     let USER_ID = null;
     let accountId = null;
     let transactions = null;
+    let otherAccountId = null;
+    let otherTransactions = null;
 
     before(async () => {
         // Reload the USER_ID from the database, since process.kresus.defaultUser.id
@@ -90,9 +125,19 @@ describe('ignored duplicates', () => {
         await cleanAll(USER_ID);
         await importData(USER_ID, structuredClone(world));
 
-        accountId = (await Account.all(USER_ID))[0].id;
+        const accounts = await Account.all(USER_ID);
+        accountId = accounts.find(
+            acc => acc.vendorAccountId === 'ignored-duplicates-test-account'
+        ).id;
+        otherAccountId = accounts.find(
+            acc => acc.vendorAccountId === 'ignored-duplicates-test-account-2'
+        ).id;
+
         transactions = await Transaction.byAccount(USER_ID, accountId);
         assert.strictEqual(transactions.length, 2);
+
+        otherTransactions = await Transaction.byAccount(USER_ID, otherAccountId);
+        assert.strictEqual(otherTransactions.length, 2);
     });
 
     // Detects the duplicates of the test account, discarding the ignored ones, the same way the
@@ -170,6 +215,33 @@ describe('ignored duplicates', () => {
             ignored[0].duplicates[0].slice().sort((a, b) => a - b),
             [transactions[0].id, transactions[1].id].sort((a, b) => a - b)
         );
+    });
+
+    it('should only list the ignored pairs of the given accounts', async () => {
+        await DuplicatesIgnored.create(USER_ID, transactions[0].id, transactions[1].id);
+        await DuplicatesIgnored.create(USER_ID, otherTransactions[0].id, otherTransactions[1].id);
+
+        assert.strictEqual((await findIgnoredDuplicates(USER_ID)).length, 2);
+
+        const ignored = await findIgnoredDuplicates(USER_ID, [accountId]);
+        assert.strictEqual(ignored.length, 1);
+        assert.strictEqual(ignored[0].accountId, accountId);
+        assert.deepStrictEqual(ignored[0].duplicates, [
+            sortedPair(transactions[0].id, transactions[1].id),
+        ]);
+
+        const otherIgnored = await findIgnoredDuplicates(USER_ID, [otherAccountId]);
+        assert.strictEqual(otherIgnored.length, 1);
+        assert.strictEqual(otherIgnored[0].accountId, otherAccountId);
+        assert.deepStrictEqual(otherIgnored[0].duplicates, [
+            sortedPair(otherTransactions[0].id, otherTransactions[1].id),
+        ]);
+
+        assert.strictEqual(
+            (await findIgnoredDuplicates(USER_ID, [accountId, otherAccountId])).length,
+            2
+        );
+        assert.deepStrictEqual(await findIgnoredDuplicates(USER_ID, []), []);
     });
 
     it('should remove the ignored pair when one of the transactions is deleted', async () => {

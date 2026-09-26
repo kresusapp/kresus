@@ -185,8 +185,11 @@ export function findRedundantPairs(
  * They are listed even if the algorithm doesn't consider them duplicates anymore (e.g. after the
  * threshold was lowered), so that the user can always un-ignore them.
  */
-export async function findIgnoredDuplicates(userId: number): Promise<DuplicatesByAccount> {
-    const ignoredPairs = await DuplicatesIgnored.allWithTransaction(userId);
+export async function findIgnoredDuplicates(
+    userId: number,
+    accountIds?: number[]
+): Promise<DuplicatesByAccount> {
+    const ignoredPairs = await DuplicatesIgnored.allWithTransaction(userId, accountIds);
 
     const pairsByAccount = new Map<number, DuplicatesPairList>();
     for (const pair of ignoredPairs) {

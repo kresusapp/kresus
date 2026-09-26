@@ -241,6 +241,12 @@ const routes: RoutesDescriptor = {
         post: duplicates.ignoreDuplicate,
         delete: duplicates.unignoreDuplicate,
     },
+    'duplicates/:viewIdOrCurrency': {
+        get: duplicates.getViewDuplicates,
+    },
+    'duplicates/ignored/:viewIdOrCurrency': {
+        get: duplicates.getViewIgnoredDuplicates,
+    },
 };
 
 const exportedRoutes: { [endpoint: string]: RouteObject<any> } = {};

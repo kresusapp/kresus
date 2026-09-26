@@ -1,6 +1,7 @@
 import {
     Column,
     Entity,
+    In,
     JoinColumn,
     ManyToOne,
     PrimaryGeneratedColumn,
@@ -80,9 +81,13 @@ export default class DuplicatesIgnored {
 
     // Same as all(), but with the first transaction of each pair loaded. Both transactions of a
     // pair always belong to the same account, so this is enough to know a pair's account.
-    static async allWithTransaction(userId: number): Promise<DuplicatesIgnored[]> {
+    // If `accountIds` is given, only the pairs belonging to one of these accounts are returned.
+    static async allWithTransaction(
+        userId: number,
+        accountIds?: number[]
+    ): Promise<DuplicatesIgnored[]> {
         return await DuplicatesIgnored.repo().find({
-            where: { userId },
+            where: accountIds ? { userId, transaction: { accountId: In(accountIds) } } : { userId },
             relations: { transaction: true },
         });
     }
