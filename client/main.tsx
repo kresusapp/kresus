@@ -52,6 +52,7 @@ import { useRequiredParams } from './hooks';
 // Global variables
 import { init, reduxStore, resetGlobalState, useKresusDispatch, useKresusState } from './store';
 import * as BanksStore from './store/banks';
+import * as DuplicatesStore from './store/duplicates';
 import * as InstanceStore from './store/instance';
 import * as UiStore from './store/ui';
 import * as ViewStore from './store/views';
@@ -148,6 +149,15 @@ const DriverProvider = (props: { children: React.ReactNode }) => {
         const value = viewMatch?.params.value ?? null;
         return getDriver(driverType, value);
     }, [pathname]);
+
+    // Duplicates are lazy-loaded per view so we need to update them whenever the view changes.
+    const dispatch = useKresusDispatch();
+    const viewId = driver.type === DriverType.None ? null : driver.value;
+    useEffect(() => {
+        if (viewId !== null) {
+            void dispatch(DuplicatesStore.updateDuplicatesList(viewId));
+        }
+    }, [dispatch, viewId]);
 
     return <DriverContext.Provider value={driver}>{props.children}</DriverContext.Provider>;
 };

@@ -491,8 +491,8 @@ export function deleteView(viewId: number) {
 }
 
 // /api/duplicates
-export function fetchDuplicates() {
-    return new Request('api/duplicates').run();
+export function fetchViewDuplicates(viewId: string) {
+    return new Request(`api/duplicates/${viewId}`).run();
 }
 
 export function ignoreDuplicate(transactionId: number, otherTransactionId: number) {

@@ -12,12 +12,25 @@ export interface DuplicatesState {
     // Duplicates are lazy-loaded to speed-up the initial /all request: we need to track whether
     // they are loaded yet.
     isLoaded: boolean;
+
+    // Duplicates are only fetched for the current view.
+    viewId: string | null;
 }
 
-export const updateDuplicatesList = createAsyncThunk('duplicates/list', async () => {
-    const dups = await backend.fetchDuplicates();
+export const updateDuplicatesList = createAsyncThunk('duplicates/list', async (viewId: string) => {
+    const dups = await backend.fetchViewDuplicates(viewId);
     return dups;
 });
+
+export const reloadDuplicatesList = createAsyncThunk(
+    'duplicates/reload',
+    async (_params: undefined, { dispatch, getState }) => {
+        const { viewId } = (getState() as { duplicates: DuplicatesState }).duplicates;
+        if (viewId !== null) {
+            await dispatch(updateDuplicatesList(viewId));
+        }
+    }
+);
 
 export const ignoreDuplicate = createAsyncThunk(
     'duplicates/ignore',
@@ -84,6 +97,7 @@ const initialState: DuplicatesState = {
     items: [],
     ignoredItems: [],
     isLoaded: false,
+    viewId: null,
 };
 
 const duplicatesSlice = createSlice({
@@ -92,19 +106,45 @@ const duplicatesSlice = createSlice({
     reducers: {},
     extraReducers: builder => {
         builder
-            .addCase(updateDuplicatesList.pending, state => {
+            .addCase(updateDuplicatesList.pending, (state, action) => {
+                const viewId = action.meta.arg;
+                if (state.viewId !== viewId) {
+                    // Cleanup old items.
+                    state.items = [];
+                    state.ignoredItems = [];
+                    state.viewId = viewId;
+                }
                 state.isLoaded = false;
             })
             .addCase(updateDuplicatesList.fulfilled, (state, action) => {
+                // The view probably has changed meanwhile, ignore the action.
+                if (action.meta.arg !== state.viewId) {
+                    return;
+                }
                 state.items = action.payload.new;
                 state.ignoredItems = action.payload.ignored;
                 state.isLoaded = true;
             })
+            .addCase(updateDuplicatesList.rejected, (state, action) => {
+                // The view probably has changed meanwhile, ignore the action.
+                if (action.meta.arg !== state.viewId) {
+                    return;
+                }
+                // Stop the loading indicators: keep whatever pairs we already had (none if the
+                // view just changed, since `pending` cleared them).
+                state.isLoaded = true;
+            })
             // After an import or a demo mode toggle, the known pairs refer to transactions which
             // don't exist anymore: forget them and wait for the new ones, which the duplicates
-            // middleware is fetching.
-            .addCase(importInstance.fulfilled, () => initialState)
-            .addCase(enableDemo.fulfilled, () => initialState)
+            // middleware is fetching for the same view.
+            .addCase(importInstance.fulfilled, state => ({
+                ...initialState,
+                viewId: state.viewId,
+            }))
+            .addCase(enableDemo.fulfilled, state => ({
+                ...initialState,
+                viewId: state.viewId,
+            }))
             .addCase(ignoreDuplicate.fulfilled, (state, action) => {
                 const { accountId, transactionId, otherTransactionId } = action.payload;
 

@@ -56,7 +56,8 @@ resetStateMiddleware.startListening({
 });
 
 // Duplicates are affected by transaction creation/deletion/update, as well as settings update, as
-// well as transactions sync, so we listen to these actions to update the duplicates list.
+// well as transactions sync, so we listen to these actions to update the duplicates list of the
+// view they were loaded for.
 // Also, since they are lazy-loaded, a reset/import/demo enablement triggers a new fetch.
 const duplicatesMiddleware = createListenerMiddleware();
 duplicatesMiddleware.startListening({
@@ -96,7 +97,7 @@ duplicatesMiddleware.startListening({
             }
         }
 
-        void dispatch(DuplicatesStore.updateDuplicatesList());
+        void dispatch(DuplicatesStore.reloadDuplicatesList());
     },
 });
 
