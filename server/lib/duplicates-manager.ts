@@ -3,8 +3,8 @@ import moment from 'moment';
 import { makeLogger, NONE_CATEGORY_ID, UNKNOWN_TRANSACTION_TYPE } from '../helpers';
 import type { MinimalTransaction, Transaction } from '../models';
 import { DuplicatesIgnored } from '../models';
-import type { DuplicatesByAccount, DuplicatesPair } from '../shared/types';
 import { INTERNAL_TRANSFER_TYPE, TRANSFER_TYPE } from '../shared/helpers';
+import type { DuplicatesByAccount, DuplicatesPairList } from '../shared/types';
 
 const log = makeLogger('duplicates-manager');
 
@@ -109,9 +109,9 @@ function pairKey(transactionId: number, otherTransactionId: number): string {
  * two ids in a pair. The order of the remaining pairs is preserved.
  */
 export function filterIgnoredPairs(
-    pairs: DuplicatesPair[],
-    pairsToIgnore: DuplicatesPair[]
-): DuplicatesPair[] {
+    pairs: DuplicatesPairList,
+    pairsToIgnore: DuplicatesPairList
+): DuplicatesPairList {
     if (pairsToIgnore.length === 0) {
         return pairs;
     }
@@ -123,7 +123,7 @@ export function findRedundantPairs(
     transactions: Transaction[],
     duplicateThreshold: number,
     ignoreDuplicatesWithDifferentCustomFields: boolean
-): DuplicatesPair[] {
+): DuplicatesPairList {
     const before = Date.now();
     log.debug('Running findRedundantPairs algorithm...');
     log.debug(`Input: ${transactions.length} transactions`);
@@ -188,7 +188,7 @@ export function findRedundantPairs(
 export async function findIgnoredDuplicates(userId: number): Promise<DuplicatesByAccount> {
     const ignoredPairs = await DuplicatesIgnored.allWithTransaction(userId);
 
-    const pairsByAccount = new Map<number, [number, number][]>();
+    const pairsByAccount = new Map<number, DuplicatesPairList>();
     for (const pair of ignoredPairs) {
         // Both transactions of a pair belong to the same account.
         const { accountId } = pair.transaction;
