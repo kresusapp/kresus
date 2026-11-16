@@ -241,11 +241,17 @@ const routes: RoutesDescriptor = {
         post: duplicates.ignoreDuplicate,
         delete: duplicates.unignoreDuplicate,
     },
-    'duplicates/:viewIdOrCurrency': {
-        get: duplicates.getViewDuplicates,
+    'duplicates/view/account/:viewId': {
+        get: duplicates.getAccountViewDuplicates,
     },
-    'duplicates/ignored/:viewIdOrCurrency': {
-        get: duplicates.getViewIgnoredDuplicates,
+    'duplicates/view/currency/:currencyCode': {
+        get: duplicates.getCurrencyViewDuplicates,
+    },
+    'duplicates/ignored/view/account/:viewId': {
+        get: duplicates.getAccountViewIgnoredDuplicates,
+    },
+    'duplicates/ignored/view/currency/:currencyCode': {
+        get: duplicates.getCurrencyViewIgnoredDuplicates,
     },
 };
 

@@ -18,7 +18,9 @@ export interface DuplicatesState {
 }
 
 export const updateDuplicatesList = createAsyncThunk('duplicates/list', async (viewId: string) => {
-    const dups = await backend.fetchViewDuplicates(viewId);
+    // We don't have the full view, only its identifier as a string but we can deduce the type from it.
+    const viewType = viewId.match(/^[A-Z]{3}$/) ? 'currency' : 'account';
+    const dups = await backend.fetchViewDuplicates(viewType, viewId);
     return dups;
 });
 

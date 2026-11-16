@@ -4,8 +4,10 @@ import { importData } from '../../server/controllers/all';
 import {
     getDuplicates,
     getIgnoredDuplicates,
-    getViewDuplicates,
-    getViewIgnoredDuplicates,
+    getAccountViewDuplicates,
+    getAccountViewIgnoredDuplicates,
+    getCurrencyViewDuplicates,
+    getCurrencyViewIgnoredDuplicates,
     ignoreDuplicate,
     unignoreDuplicate,
 } from '../../server/controllers/duplicates';
@@ -198,7 +200,10 @@ describe('duplicates controller', () => {
     // The expected duplicates of the given accounts, normalized.
     const expected = (...entries) =>
         entries
-            .map(([account, pairIds]) => ({ accountId: account.id, duplicates: [pairIds()] }))
+            .map(([account, pairIds]) => ({
+                accountId: account.id,
+                duplicates: [pairIds()],
+            }))
             .sort((x, y) => x.accountId - y.accountId);
 
     async function createView(label, accountIds) {
@@ -258,12 +263,12 @@ describe('duplicates controller', () => {
         });
     });
 
-    describe('getViewDuplicates', () => {
+    describe('getAccountViewDuplicates', () => {
         it("should only list the duplicates of the view's accounts", async () => {
             const view = await createView('Euro view', [euroAccount.id]);
 
-            const res = await callEndpoint(getViewDuplicates, {
-                params: { viewIdOrCurrency: `${view.id}` },
+            const res = await callEndpoint(getAccountViewDuplicates, {
+                params: { viewId: `${view.id}` },
             });
 
             assert.strictEqual(res.statusCode, 200);
@@ -276,8 +281,8 @@ describe('duplicates controller', () => {
             await ignore(dollarPair);
             const view = await createView('Dollar view', [dollarAccount.id]);
 
-            const res = await callEndpoint(getViewDuplicates, {
-                params: { viewIdOrCurrency: `${view.id}` },
+            const res = await callEndpoint(getAccountViewDuplicates, {
+                params: { viewId: `${view.id}` },
             });
 
             assert.strictEqual(res.statusCode, 200);
@@ -293,8 +298,8 @@ describe('duplicates controller', () => {
             await ignore(dollarPair);
             const view = await createView('Euro view', [euroAccount.id, savingsAccount.id]);
 
-            const res = await callEndpoint(getViewDuplicates, {
-                params: { viewIdOrCurrency: `${view.id}` },
+            const res = await callEndpoint(getAccountViewDuplicates, {
+                params: { viewId: `${view.id}` },
             });
 
             assert.strictEqual(res.statusCode, 200);
@@ -305,11 +310,25 @@ describe('duplicates controller', () => {
             );
         });
 
+        it('should refuse an invalid view identifier', async () => {
+            for (const viewId of ['notaview', 'abc', '999999']) {
+                const res = await callEndpoint(getAccountViewDuplicates, {
+                    params: { viewId },
+                });
+                assert.strictEqual(res.statusCode, 400, `${viewId} should be refused`);
+            }
+
+            const res = await callEndpoint(getAccountViewDuplicates);
+            assert.strictEqual(res.statusCode, 400);
+        });
+    });
+
+    describe('getCurrencyViewDuplicates', () => {
         it('should only list the duplicates of the accounts using a currency', async () => {
             await ignore(euroPair);
 
-            const usd = await callEndpoint(getViewDuplicates, {
-                params: { viewIdOrCurrency: 'USD' },
+            const usd = await callEndpoint(getCurrencyViewDuplicates, {
+                params: { currencyCode: 'USD' },
             });
             assert.strictEqual(usd.statusCode, 200);
             assert.deepStrictEqual(
@@ -318,8 +337,8 @@ describe('duplicates controller', () => {
             );
             assert.deepStrictEqual(usd.body.ignored, []);
 
-            const eur = await callEndpoint(getViewDuplicates, {
-                params: { viewIdOrCurrency: 'EUR' },
+            const eur = await callEndpoint(getCurrencyViewDuplicates, {
+                params: { currencyCode: 'EUR' },
             });
             assert.strictEqual(eur.statusCode, 200);
             assert.deepStrictEqual(
@@ -335,21 +354,23 @@ describe('duplicates controller', () => {
         it('should return nothing for a currency no account uses', async () => {
             await ignore(euroPair);
 
-            const res = await callEndpoint(getViewDuplicates, {
-                params: { viewIdOrCurrency: 'JPY' },
+            const res = await callEndpoint(getCurrencyViewDuplicates, {
+                params: { currencyCode: 'JPY' },
             });
 
             assert.strictEqual(res.statusCode, 200);
             assert.deepStrictEqual(res.body, { new: [], ignored: [] });
         });
 
-        it('should refuse an identifier which is neither a valid view id nor a currency', async () => {
-            for (const viewIdOrCurrency of ['notaview', 'EURO', 'eur', '12ABC', '999999']) {
-                const res = await callEndpoint(getViewDuplicates, { params: { viewIdOrCurrency } });
-                assert.strictEqual(res.statusCode, 400, `${viewIdOrCurrency} should be refused`);
+        it('should refuse an invalid currency code', async () => {
+            for (const currencyCode of ['EURO', 'eur', 'US', '123']) {
+                const res = await callEndpoint(getCurrencyViewDuplicates, {
+                    params: { currencyCode },
+                });
+                assert.strictEqual(res.statusCode, 400, `${currencyCode} should be refused`);
             }
 
-            const res = await callEndpoint(getViewDuplicates);
+            const res = await callEndpoint(getCurrencyViewDuplicates);
             assert.strictEqual(res.statusCode, 400);
         });
     });
@@ -376,7 +397,7 @@ describe('duplicates controller', () => {
         });
     });
 
-    describe('getViewIgnoredDuplicates', () => {
+    describe('getAccountViewIgnoredDuplicates', () => {
         beforeEach(async () => {
             await ignore(euroPair);
             await ignore(savingsPair);
@@ -386,8 +407,8 @@ describe('duplicates controller', () => {
         it("should only list the ignored pairs of the view's accounts", async () => {
             const view = await createView('Checking view', [euroAccount.id]);
 
-            const res = await callEndpoint(getViewIgnoredDuplicates, {
-                params: { viewIdOrCurrency: `${view.id}` },
+            const res = await callEndpoint(getAccountViewIgnoredDuplicates, {
+                params: { viewId: `${view.id}` },
             });
 
             assert.strictEqual(res.statusCode, 200);
@@ -397,8 +418,8 @@ describe('duplicates controller', () => {
         it('should list the ignored pairs of all the accounts of a multi-account view', async () => {
             const view = await createView('Euro view', [euroAccount.id, savingsAccount.id]);
 
-            const res = await callEndpoint(getViewIgnoredDuplicates, {
-                params: { viewIdOrCurrency: `${view.id}` },
+            const res = await callEndpoint(getAccountViewIgnoredDuplicates, {
+                params: { viewId: `${view.id}` },
             });
 
             assert.strictEqual(res.statusCode, 200);
@@ -406,6 +427,30 @@ describe('duplicates controller', () => {
                 normalize(res.body),
                 expected([euroAccount, euroPairIds], [savingsAccount, savingsPairIds])
             );
+        });
+
+        it('should return an empty list for a view without ignored pairs', async () => {
+            await DuplicatesIgnored.destroyAll(USER_ID);
+            const view = await createView('Euro view', [euroAccount.id, savingsAccount.id]);
+
+            const res = await callEndpoint(getAccountViewIgnoredDuplicates, {
+                params: { viewId: `${view.id}` },
+            });
+
+            assert.strictEqual(res.statusCode, 200);
+            assert.deepStrictEqual(res.body, []);
+        });
+
+        it('should refuse an invalid view identifier', async () => {
+            for (const viewId of ['notaview', 'abc', '999999']) {
+                const res = await callEndpoint(getAccountViewIgnoredDuplicates, {
+                    params: { viewId },
+                });
+                assert.strictEqual(res.statusCode, 400, `${viewId} should be refused`);
+            }
+
+            const res = await callEndpoint(getAccountViewIgnoredDuplicates);
+            assert.strictEqual(res.statusCode, 400);
         });
     });
 
@@ -417,8 +462,8 @@ describe('duplicates controller', () => {
         });
 
         it('should only list the ignored pairs of the accounts using a currency', async () => {
-            const eur = await callEndpoint(getViewIgnoredDuplicates, {
-                params: { viewIdOrCurrency: 'EUR' },
+            const eur = await callEndpoint(getCurrencyViewIgnoredDuplicates, {
+                params: { currencyCode: 'EUR' },
             });
             assert.strictEqual(eur.statusCode, 200);
             assert.deepStrictEqual(
@@ -426,43 +471,31 @@ describe('duplicates controller', () => {
                 expected([euroAccount, euroPairIds], [savingsAccount, savingsPairIds])
             );
 
-            const usd = await callEndpoint(getViewIgnoredDuplicates, {
-                params: { viewIdOrCurrency: 'USD' },
+            const usd = await callEndpoint(getCurrencyViewIgnoredDuplicates, {
+                params: { currencyCode: 'USD' },
             });
             assert.strictEqual(usd.statusCode, 200);
             assert.deepStrictEqual(normalize(usd.body), expected([dollarAccount, dollarPairIds]));
         });
 
         it('should return an empty list for a currency no account uses', async () => {
-            const res = await callEndpoint(getViewIgnoredDuplicates, {
-                params: { viewIdOrCurrency: 'JPY' },
+            const res = await callEndpoint(getCurrencyViewIgnoredDuplicates, {
+                params: { currencyCode: 'JPY' },
             });
 
             assert.strictEqual(res.statusCode, 200);
             assert.deepStrictEqual(res.body, []);
         });
 
-        it('should return an empty list for a view without ignored pairs', async () => {
-            await DuplicatesIgnored.destroyAll(USER_ID);
-            const view = await createView('Euro view', [euroAccount.id, savingsAccount.id]);
-
-            const res = await callEndpoint(getViewIgnoredDuplicates, {
-                params: { viewIdOrCurrency: `${view.id}` },
-            });
-
-            assert.strictEqual(res.statusCode, 200);
-            assert.deepStrictEqual(res.body, []);
-        });
-
-        it('should refuse an identifier which is neither a valid view id nor a currency', async () => {
-            for (const viewIdOrCurrency of ['notaview', 'EURO', 'eur', '12ABC', '999999']) {
-                const res = await callEndpoint(getViewIgnoredDuplicates, {
-                    params: { viewIdOrCurrency },
+        it('should refuse an invalid currency code', async () => {
+            for (const currencyCode of ['EURO', 'eur', 'US', '123']) {
+                const res = await callEndpoint(getCurrencyViewIgnoredDuplicates, {
+                    params: { currencyCode },
                 });
-                assert.strictEqual(res.statusCode, 400, `${viewIdOrCurrency} should be refused`);
+                assert.strictEqual(res.statusCode, 400, `${currencyCode} should be refused`);
             }
 
-            const res = await callEndpoint(getViewIgnoredDuplicates);
+            const res = await callEndpoint(getCurrencyViewIgnoredDuplicates);
             assert.strictEqual(res.statusCode, 400);
         });
     });
@@ -470,7 +503,10 @@ describe('duplicates controller', () => {
     describe('ignoreDuplicate', () => {
         it('should ignore a pair of transactions', async () => {
             const res = await callEndpoint(ignoreDuplicate, {
-                body: { transactionId: euroPair[0].id, otherTransactionId: euroPair[1].id },
+                body: {
+                    transactionId: euroPair[0].id,
+                    otherTransactionId: euroPair[1].id,
+                },
             });
 
             assert.strictEqual(res.statusCode, 201);
@@ -485,10 +521,16 @@ describe('duplicates controller', () => {
 
         it('should not store the same pair twice, whatever the order of the ids', async () => {
             await callEndpoint(ignoreDuplicate, {
-                body: { transactionId: euroPair[0].id, otherTransactionId: euroPair[1].id },
+                body: {
+                    transactionId: euroPair[0].id,
+                    otherTransactionId: euroPair[1].id,
+                },
             });
             const res = await callEndpoint(ignoreDuplicate, {
-                body: { transactionId: euroPair[1].id, otherTransactionId: euroPair[0].id },
+                body: {
+                    transactionId: euroPair[1].id,
+                    otherTransactionId: euroPair[0].id,
+                },
             });
 
             assert.strictEqual(res.statusCode, 201);
@@ -500,7 +542,10 @@ describe('duplicates controller', () => {
                 undefined,
                 {},
                 { transactionId: euroPair[0].id },
-                { transactionId: `${euroPair[0].id}`, otherTransactionId: euroPair[1].id },
+                {
+                    transactionId: `${euroPair[0].id}`,
+                    otherTransactionId: euroPair[1].id,
+                },
             ]) {
                 const res = await callEndpoint(ignoreDuplicate, { body });
                 assert.strictEqual(res.statusCode, 400, `${JSON.stringify(body)} should fail`);
@@ -511,7 +556,10 @@ describe('duplicates controller', () => {
 
         it('should refuse a transaction being its own duplicate', async () => {
             const res = await callEndpoint(ignoreDuplicate, {
-                body: { transactionId: euroPair[0].id, otherTransactionId: euroPair[0].id },
+                body: {
+                    transactionId: euroPair[0].id,
+                    otherTransactionId: euroPair[0].id,
+                },
             });
 
             assert.strictEqual(res.statusCode, 400);
@@ -519,7 +567,10 @@ describe('duplicates controller', () => {
         });
 
         it('should refuse an unknown transaction', async () => {
-            const highestKnownId = Math.max(...euroPair.map(t => t.id), ...dollarPair.map(t => t.id));
+            const highestKnownId = Math.max(
+                ...euroPair.map(t => t.id),
+                ...dollarPair.map(t => t.id)
+            );
 
             const res = await callEndpoint(ignoreDuplicate, {
                 body: {
@@ -534,7 +585,10 @@ describe('duplicates controller', () => {
 
         it('should refuse two transactions of different accounts', async () => {
             const res = await callEndpoint(ignoreDuplicate, {
-                body: { transactionId: euroPair[0].id, otherTransactionId: dollarPair[0].id },
+                body: {
+                    transactionId: euroPair[0].id,
+                    otherTransactionId: dollarPair[0].id,
+                },
             });
 
             assert.strictEqual(res.statusCode, 400);
@@ -547,7 +601,10 @@ describe('duplicates controller', () => {
             await ignore(euroPair);
 
             const res = await callEndpoint(unignoreDuplicate, {
-                body: { transactionId: euroPair[1].id, otherTransactionId: euroPair[0].id },
+                body: {
+                    transactionId: euroPair[1].id,
+                    otherTransactionId: euroPair[0].id,
+                },
             });
 
             assert.strictEqual(res.statusCode, 200);
@@ -570,7 +627,10 @@ describe('duplicates controller', () => {
 
         it('should report a pair which was not ignored as not being a duplicate', async () => {
             const res = await callEndpoint(unignoreDuplicate, {
-                body: { transactionId: euroPair[0].id, otherTransactionId: euroPair[1].id },
+                body: {
+                    transactionId: euroPair[0].id,
+                    otherTransactionId: euroPair[1].id,
+                },
             });
 
             assert.strictEqual(res.statusCode, 200);
@@ -582,7 +642,10 @@ describe('duplicates controller', () => {
             await ignore(dollarPair);
 
             await callEndpoint(unignoreDuplicate, {
-                body: { transactionId: euroPair[0].id, otherTransactionId: euroPair[1].id },
+                body: {
+                    transactionId: euroPair[0].id,
+                    otherTransactionId: euroPair[1].id,
+                },
             });
 
             const all = await DuplicatesIgnored.all(USER_ID);
@@ -600,12 +663,18 @@ describe('duplicates controller', () => {
             assert.strictEqual(invalid.statusCode, 400);
 
             const itself = await callEndpoint(unignoreDuplicate, {
-                body: { transactionId: euroPair[0].id, otherTransactionId: euroPair[0].id },
+                body: {
+                    transactionId: euroPair[0].id,
+                    otherTransactionId: euroPair[0].id,
+                },
             });
             assert.strictEqual(itself.statusCode, 400);
 
             const differentAccounts = await callEndpoint(unignoreDuplicate, {
-                body: { transactionId: euroPair[0].id, otherTransactionId: dollarPair[0].id },
+                body: {
+                    transactionId: euroPair[0].id,
+                    otherTransactionId: dollarPair[0].id,
+                },
             });
             assert.strictEqual(differentAccounts.statusCode, 400);
 

@@ -11,6 +11,10 @@ import { DUPLICATE_IGNORE_DIFFERENT_CUSTOM_FIELDS, DUPLICATE_THRESHOLD } from '.
 import type { Duplicates } from '../shared/types';
 import type { IdentifiedRequest } from './routes';
 
+/**
+ * Retrieves the duplicates pairs from a list of account ids. If the list of account ids
+ * is omitted, the duplicates pairs of all accounts are returned.
+ */
 const _getDuplicates = async (userId: number, accountIds?: number[]) => {
     const threshold = await Setting.findOrCreateDefault(userId, DUPLICATE_THRESHOLD);
     const thresholdValue = parseInt(threshold.value, 10);
@@ -55,36 +59,25 @@ const _getDuplicates = async (userId: number, accountIds?: number[]) => {
     return allDuplicates;
 };
 
-// Extract the view id or a currency code (ISO 4217) from the request parameters to find accounts
-// ids that match this view or currency.
-const extractAccountIdsFromRequest = async (
-    userId: number,
-    params: { viewIdOrCurrency?: string }
-): Promise<number[]> => {
-    const { viewIdOrCurrency } = params || {};
-    if (typeof viewIdOrCurrency !== 'string') {
-        throw new KError('missing view identifier', 400);
-    }
-
-    if (viewIdOrCurrency.match(/^[A-Z]{3}$/)) {
-        // The currency might not exist yet and will be created with the default currency so we
-        // can't use a method like "findBy"
-        const accountIds: number[] = [];
-        for (const account of await Account.all(userId)) {
-            if ((await account.getCurrency()) === viewIdOrCurrency) {
-                accountIds.push(account.id);
-            }
-        }
-        return accountIds;
-    }
-
-    const viewId = parseInt(viewIdOrCurrency, 10);
-    const view = Number.isNaN(viewId) ? null : await View.find(userId, viewId);
+const getAccountViewAccountIds = async (userId: number, viewId: number) => {
+    const view = await View.find(userId, viewId);
     if (!view) {
-        throw new KError(`unknown view identifier ${viewIdOrCurrency}`, 400);
+        throw new KError(`unknown view identifier ${viewId}`, 400);
     }
 
     return view.accounts.map(va => va.accountId);
+};
+
+const getCurrencyViewAccountIds = async (userId: number, currencyCode: string) => {
+    // The currency might not exist yet and will be created with the default currency so we
+    // can't use a method like "findBy"
+    const accountIds: number[] = [];
+    for (const account of await Account.all(userId)) {
+        if ((await account.getCurrency()) === currencyCode) {
+            accountIds.push(account.id);
+        }
+    }
+    return accountIds;
 };
 
 export async function getDuplicates(req: IdentifiedRequest<any>, res: express.Response) {
@@ -104,7 +97,7 @@ export async function getDuplicates(req: IdentifiedRequest<any>, res: express.Re
     }
 }
 
-export async function getViewDuplicates(req: IdentifiedRequest<any>, res: express.Response) {
+export async function getAccountViewDuplicates(req: IdentifiedRequest<any>, res: express.Response) {
     try {
         const { id: userId } = req.user;
         const user = await User.find(userId);
@@ -113,12 +106,51 @@ export async function getViewDuplicates(req: IdentifiedRequest<any>, res: expres
             throw new KError('Missing user id', 403);
         }
 
-        const accountIds = await extractAccountIdsFromRequest(userId, req.params);
+        const { viewId } = req.params;
+
+        if (typeof viewId !== 'string') {
+            throw new KError('missing view identifier', 400);
+        }
+
+        const parsedViewId = parseInt(viewId, 10);
+        if (Number.isNaN(parsedViewId)) {
+            throw new KError('invalid view identifier', 400);
+        }
+
+        const accountIds = await getAccountViewAccountIds(userId, parsedViewId);
         const allDuplicates = await _getDuplicates(userId, accountIds);
 
         res.status(200).json(allDuplicates);
     } catch (err) {
         asyncErr(res, err, `when retrieving duplicates from a view identifier`);
+    }
+}
+
+export async function getCurrencyViewDuplicates(
+    req: IdentifiedRequest<any>,
+    res: express.Response
+) {
+    try {
+        const { id: userId } = req.user;
+        const user = await User.find(userId);
+
+        if (!user) {
+            throw new KError('Missing user id', 403);
+        }
+
+        const { currencyCode } = req.params;
+
+        // ISO 4217 format.
+        if (typeof currencyCode !== 'string' || !currencyCode.match(/^[A-Z]{3}$/)) {
+            throw new KError('invalid currency view identifier', 400);
+        }
+
+        const accountIds = await getCurrencyViewAccountIds(userId, currencyCode);
+        const allDuplicates = await _getDuplicates(userId, accountIds);
+
+        res.status(200).json(allDuplicates);
+    } catch (err) {
+        asyncErr(res, err, `when retrieving duplicates from a currency view identifier`);
     }
 }
 
@@ -139,7 +171,10 @@ export async function getIgnoredDuplicates(req: IdentifiedRequest<any>, res: exp
     }
 }
 
-export async function getViewIgnoredDuplicates(req: IdentifiedRequest<any>, res: express.Response) {
+export async function getAccountViewIgnoredDuplicates(
+    req: IdentifiedRequest<any>,
+    res: express.Response
+) {
     try {
         const { id: userId } = req.user;
 
@@ -149,11 +184,50 @@ export async function getViewIgnoredDuplicates(req: IdentifiedRequest<any>, res:
             throw new KError('Missing user id', 403);
         }
 
-        const accountIds = await extractAccountIdsFromRequest(userId, req.params);
+        const { viewId } = req.params;
+
+        if (typeof viewId !== 'string') {
+            throw new KError('missing view identifier', 400);
+        }
+
+        const parsedViewId = parseInt(viewId, 10);
+        if (Number.isNaN(parsedViewId)) {
+            throw new KError('invalid view identifier', 400);
+        }
+
+        const accountIds = await getAccountViewAccountIds(userId, parsedViewId);
         const ignored = await findIgnoredDuplicates(userId, accountIds);
         res.status(200).json(ignored);
     } catch (err) {
         asyncErr(res, err, 'when retrieving ignored duplicates from a view identifier');
+    }
+}
+
+export async function getCurrencyViewIgnoredDuplicates(
+    req: IdentifiedRequest<any>,
+    res: express.Response
+) {
+    try {
+        const { id: userId } = req.user;
+
+        const user = await User.find(userId);
+
+        if (!user) {
+            throw new KError('Missing user id', 403);
+        }
+
+        const { currencyCode } = req.params;
+
+        // ISO 4217 format.
+        if (typeof currencyCode !== 'string' || !currencyCode.match(/^[A-Z]{3}$/)) {
+            throw new KError('invalid currency view identifier', 400);
+        }
+
+        const accountIds = await getCurrencyViewAccountIds(userId, currencyCode);
+        const ignored = await findIgnoredDuplicates(userId, accountIds);
+        res.status(200).json(ignored);
+    } catch (err) {
+        asyncErr(res, err, 'when retrieving ignored duplicates from a currency view identifier');
     }
 }
 
