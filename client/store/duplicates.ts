@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { DuplicatesByAccount } from '../../shared/types';
+import type { DriverType } from '../components/drivers';
 import { assertDefined } from '../helpers';
 import * as backend from './backend';
 import { deleteAccount, deleteTransaction, mergeTransactions } from './banks';
@@ -14,22 +15,35 @@ export interface DuplicatesState {
     isLoaded: boolean;
 
     // Duplicates are only fetched for the current view.
-    viewId: string | null;
+    viewDescriptor: ViewDescriptor | null;
 }
 
-export const updateDuplicatesList = createAsyncThunk('duplicates/list', async (viewId: string) => {
-    // We don't have the full view, only its identifier as a string but we can deduce the type from it.
-    const viewType = viewId.match(/^[A-Z]{3}$/) ? 'currency' : 'account';
-    const dups = await backend.fetchViewDuplicates(viewType, viewId);
-    return dups;
-});
+export interface ViewDescriptor {
+    type: DriverType.Account | DriverType.Currency;
+    id: string;
+}
+
+const isSameViewDescriptor = (a: ViewDescriptor | null, b: ViewDescriptor | null) => {
+    if (!a || !b) {
+        return a === b;
+    }
+
+    return a.type === b.type && a.id === b.id;
+};
+
+export const updateDuplicatesList = createAsyncThunk(
+    'duplicates/list',
+    async (view: ViewDescriptor) => {
+        return await backend.fetchViewDuplicates(view.type, view.id);
+    }
+);
 
 export const reloadDuplicatesList = createAsyncThunk(
     'duplicates/reload',
     async (_params: undefined, { dispatch, getState }) => {
-        const { viewId } = (getState() as { duplicates: DuplicatesState }).duplicates;
-        if (viewId !== null) {
-            await dispatch(updateDuplicatesList(viewId));
+        const { viewDescriptor } = (getState() as { duplicates: DuplicatesState }).duplicates;
+        if (viewDescriptor !== null) {
+            await dispatch(updateDuplicatesList(viewDescriptor));
         }
     }
 );
@@ -99,7 +113,7 @@ const initialState: DuplicatesState = {
     items: [],
     ignoredItems: [],
     isLoaded: false,
-    viewId: null,
+    viewDescriptor: null,
 };
 
 const duplicatesSlice = createSlice({
@@ -109,18 +123,18 @@ const duplicatesSlice = createSlice({
     extraReducers: builder => {
         builder
             .addCase(updateDuplicatesList.pending, (state, action) => {
-                const viewId = action.meta.arg;
-                if (state.viewId !== viewId) {
+                const view = action.meta.arg;
+                if (!isSameViewDescriptor(state.viewDescriptor, view)) {
                     // Cleanup old items.
                     state.items = [];
                     state.ignoredItems = [];
-                    state.viewId = viewId;
+                    state.viewDescriptor = view;
                 }
                 state.isLoaded = false;
             })
             .addCase(updateDuplicatesList.fulfilled, (state, action) => {
                 // The view probably has changed meanwhile, ignore the action.
-                if (action.meta.arg !== state.viewId) {
+                if (!isSameViewDescriptor(action.meta.arg, state.viewDescriptor)) {
                     return;
                 }
                 state.items = action.payload.new;
@@ -129,7 +143,7 @@ const duplicatesSlice = createSlice({
             })
             .addCase(updateDuplicatesList.rejected, (state, action) => {
                 // The view probably has changed meanwhile, ignore the action.
-                if (action.meta.arg !== state.viewId) {
+                if (!isSameViewDescriptor(action.meta.arg, state.viewDescriptor)) {
                     return;
                 }
                 // Stop the loading indicators: keep whatever pairs we already had (none if the
@@ -141,11 +155,11 @@ const duplicatesSlice = createSlice({
             // middleware is fetching for the same view.
             .addCase(importInstance.fulfilled, state => ({
                 ...initialState,
-                viewId: state.viewId,
+                viewDescriptor: state.viewDescriptor,
             }))
             .addCase(enableDemo.fulfilled, state => ({
                 ...initialState,
-                viewId: state.viewId,
+                viewDescriptor: state.viewDescriptor,
             }))
             .addCase(ignoreDuplicate.fulfilled, (state, action) => {
                 const { accountId, transactionId, otherTransactionId } = action.payload;

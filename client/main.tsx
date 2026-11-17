@@ -152,12 +152,13 @@ const DriverProvider = (props: { children: React.ReactNode }) => {
 
     // Duplicates are lazy-loaded per view so we need to update them whenever the view changes.
     const dispatch = useKresusDispatch();
-    const viewId = driver.type === DriverType.None ? null : driver.value;
+    const viewType = driver.type;
+    const viewId = driver.value;
     useEffect(() => {
-        if (viewId !== null) {
-            void dispatch(DuplicatesStore.updateDuplicatesList(viewId));
+        if (viewType !== DriverType.None && viewId !== null) {
+            void dispatch(DuplicatesStore.updateDuplicatesList({ type: viewType, id: viewId }));
         }
-    }, [dispatch, viewId]);
+    }, [dispatch, viewType, viewId]);
 
     return <DriverContext.Provider value={driver}>{props.children}</DriverContext.Provider>;
 };
