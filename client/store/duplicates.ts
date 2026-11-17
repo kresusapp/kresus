@@ -23,7 +23,7 @@ export interface ViewDescriptor {
     id: string;
 }
 
-const isSameViewDescriptor = (a: ViewDescriptor | null, b: ViewDescriptor | null) => {
+export const isSameViewDescriptor = (a: ViewDescriptor | null, b: ViewDescriptor | null) => {
     if (!a || !b) {
         return a === b;
     }

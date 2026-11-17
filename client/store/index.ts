@@ -9,6 +9,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { AnyAction } from 'redux';
 import logger from 'redux-logger';
 
+import { DriverType } from '../components/drivers';
+
 import * as BankStore from './banks';
 import * as BudgetStore from './budgets';
 import * as CategoryStore from './categories';
@@ -56,8 +58,8 @@ resetStateMiddleware.startListening({
 });
 
 // Duplicates are affected by transaction creation/deletion/update, as well as settings update, as
-// well as transactions sync, so we listen to these actions to update the duplicates list of the
-// view they were loaded for.
+// well as transactions sync and update of the current view (its accounts might have changed), so we
+// listen to these actions to update the duplicates list of the view they were loaded for.
 // Also, since they are lazy-loaded, a reset/import/demo enablement triggers a new fetch.
 const duplicatesMiddleware = createListenerMiddleware();
 duplicatesMiddleware.startListening({
@@ -77,24 +79,29 @@ duplicatesMiddleware.startListening({
         BankStore.deleteAccess.fulfilled,
         BankStore.applyBulkEdit.fulfilled,
         BankStore.updateAndFetchAccess.fulfilled,
+        ViewStore.update.fulfilled,
         SettingsStore.setPair.fulfilled
     ),
-    effect: async (action: AnyAction, { dispatch }) => {
-        // Check if the setting that was modified is related to duplicates.
-        if (action.type === SettingsStore.setPair.fulfilled.toString()) {
+    effect: async (action: AnyAction, { dispatch, getState }) => {
+        // Only update the duplicates list if the edited view was the current known one.
+        if (ViewStore.update.fulfilled.match(action)) {
+            const { viewDescriptor } = (
+                getState() as { duplicates: DuplicatesStore.DuplicatesState }
+            ).duplicates;
             if (
-                typeof action.payload !== 'object' ||
-                !action.payload ||
-                !('key' in action.payload) ||
-                typeof action.payload.key !== 'string'
+                viewDescriptor?.type !== DriverType.Account ||
+                viewDescriptor.id !== `${action.payload.id}`
             ) {
                 return;
             }
+        }
 
-            const { key } = action.payload;
-            if (!key || !key.startsWith('duplicate')) {
-                return;
-            }
+        // Check if the setting that was modified is related to duplicates.
+        if (
+            SettingsStore.setPair.fulfilled.match(action) &&
+            !action.payload.key.startsWith('duplicate')
+        ) {
+            return;
         }
 
         void dispatch(DuplicatesStore.reloadDuplicatesList());

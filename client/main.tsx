@@ -154,11 +154,21 @@ const DriverProvider = (props: { children: React.ReactNode }) => {
     const dispatch = useKresusDispatch();
     const viewType = driver.type;
     const viewId = driver.value;
+    const storedViewDescriptor = useKresusState(state => state.duplicates.viewDescriptor);
     useEffect(() => {
-        if (viewType !== DriverType.None && viewId !== null) {
-            void dispatch(DuplicatesStore.updateDuplicatesList({ type: viewType, id: viewId }));
+        if (viewType === DriverType.None || viewId === null) {
+            return;
         }
-    }, [dispatch, viewType, viewId]);
+        const viewDescriptor = { type: viewType, id: viewId };
+
+        // The duplicates of this view are already known (e.g. coming back from a section for which
+        // views have no meaning, such as settings): no need to fetch them again.
+        if (DuplicatesStore.isSameViewDescriptor(storedViewDescriptor, viewDescriptor)) {
+            return;
+        }
+
+        void dispatch(DuplicatesStore.updateDuplicatesList(viewDescriptor));
+    }, [dispatch, viewType, viewId, storedViewDescriptor]);
 
     return <DriverContext.Provider value={driver}>{props.children}</DriverContext.Provider>;
 };
