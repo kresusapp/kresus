@@ -5,11 +5,11 @@ name: Nightly Docker build
 enable-email-notifications: true
 
 on:
-  schedule:
+  #schedule:
     # Once a day, at 02:00 UTC.
     # Scheduled triggers must be enabled on the runner/instance, and they only
     # fire on the repository's default branch.
-    - cron: '0 2 * * *'
+    #- cron: '0 2 * * *'
   # Allow manual runs from the Forgejo UI.
   workflow_dispatch:
 
