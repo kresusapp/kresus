@@ -130,6 +130,7 @@ export default class TransactionRule {
         for (const action of attributes.actions) {
             attributes.actions[i++] = TransactionRuleAction.cast({
                 ...action,
+                id: undefined,
                 userId,
             });
         }
@@ -137,11 +138,12 @@ export default class TransactionRule {
         for (const condition of attributes.conditions) {
             attributes.conditions[i++] = TransactionRuleCondition.cast({
                 ...condition,
+                id: undefined,
                 userId,
             });
         }
 
-        const rule = TransactionRule.repo().create({ ...attributes, userId });
+        const rule = TransactionRule.repo().create({ ...attributes, id: undefined, userId });
         return await TransactionRule.repo().save(rule);
     }
 

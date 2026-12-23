@@ -215,7 +215,7 @@ export default class Account {
     }
 
     static async create(userId: number, attributes: Partial<Account>): Promise<Account> {
-        const entity = Account.repo().create({ ...attributes, userId });
+        const entity = Account.repo().create({ ...attributes, id: undefined, userId });
         const account = await Account.repo().save(entity);
         await Account.ensureBalance(account);
         return account;

@@ -123,10 +123,12 @@ export default class Access {
     ): Promise<Access> {
         const fieldsWithUserId: Partial<AccessField>[] = fields.map(field => ({
             ...field,
+            id: undefined,
             userId,
         }));
         const entity = Access.repo().create({
             ...other,
+            id: undefined,
             userId,
             fields: fieldsWithUserId,
         });

@@ -91,6 +91,7 @@ export default class TransactionRuleAction {
     ): Promise<TransactionRuleAction> {
         const action = TransactionRuleAction.repo().create({
             ...attributes,
+            id: undefined,
             userId,
         });
         return await TransactionRuleAction.repo().save(action);

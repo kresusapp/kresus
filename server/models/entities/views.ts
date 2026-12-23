@@ -77,9 +77,11 @@ export default class View {
         assert(typeof attributes.accounts !== 'undefined', 'view must have at least one account');
         assert(attributes.accounts.length > 0, 'view must have at least one account');
 
-        attributes.accounts = attributes.accounts.map(ViewAccount.cast);
+        attributes.accounts = attributes.accounts.map(va =>
+            ViewAccount.cast({ ...va, id: undefined })
+        );
 
-        const view = repo.create({ ...attributes, userId });
+        const view = repo.create({ ...attributes, id: undefined, userId });
         return await repo.save(view);
     }
 
@@ -143,7 +145,7 @@ export default class View {
 
                 const viewAccounts = [];
                 for (const va of fields.accounts) {
-                    const entity = await ViewAccount.create({ ...va, viewId });
+                    const entity = await ViewAccount.create({ ...va, id: undefined, viewId });
                     viewAccounts.push(entity);
                 }
 

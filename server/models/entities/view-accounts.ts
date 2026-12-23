@@ -57,7 +57,7 @@ export default class ViewAccount {
     }
 
     static async create(attributes: DeepPartial<ViewAccount>): Promise<ViewAccount> {
-        const link = ViewAccount.repo().create(attributes);
+        const link = ViewAccount.repo().create({ ...attributes, id: undefined });
         return await ViewAccount.repo().save(link);
     }
 

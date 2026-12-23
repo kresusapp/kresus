@@ -92,6 +92,7 @@ export default class TransactionRuleCondition {
     ): Promise<TransactionRuleCondition> {
         const condition = TransactionRuleCondition.repo().create({
             ...attributes,
+            id: undefined,
             userId,
         });
         return await TransactionRuleCondition.repo().save(condition);

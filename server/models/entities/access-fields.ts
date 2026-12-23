@@ -66,7 +66,7 @@ export default class AccessField {
             typeof accessId === 'number',
             'AccessField.create second arg should have "accessId" id property'
         );
-        const entity = AccessField.repo().create({ ...attributes, userId });
+        const entity = AccessField.repo().create({ ...attributes, id: undefined, userId });
         return await AccessField.repo().save(entity);
     }
 

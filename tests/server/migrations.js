@@ -69,10 +69,9 @@ describe('migrations', () => {
 
     it('should run migration 7 (removing budgets duplicates) properly', async () => {
         // First create the associated category
-        await Category.create(USER_ID, {
+        const category = await Category.create(USER_ID, {
             label: 'Dummy category',
             color: '#1b9d68',
-            id: 0,
         });
         const allCategories = await Category.all(USER_ID);
         assert.strictEqual(allCategories.length, 1);
@@ -111,8 +110,8 @@ describe('migrations', () => {
         // We can't use `Budget.create` due to migration 25 adding the viewId column, which is still
         // unknown at this point, but present in the model file.
         await queryRunner.manager.query(`INSERT INTO budget(userId, year, month, categoryId) VALUES
-            (${USER_ID}, 2021, 4, 0),
-            (${USER_ID}, 2021, 4, 0)
+            (${USER_ID}, 2021, 4, ${category.id}),
+            (${USER_ID}, 2021, 4, ${category.id})
         `);
 
         let allBudgets = await queryRunner.manager.find(Budget, {

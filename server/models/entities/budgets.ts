@@ -86,7 +86,7 @@ export default class Budget {
     }
 
     static async create(userId: number, attributes: Partial<Budget>): Promise<Budget> {
-        const entity = Budget.repo().create({ ...attributes, userId });
+        const entity = Budget.repo().create({ ...attributes, id: undefined, userId });
         return await Budget.repo().save(entity);
     }
 

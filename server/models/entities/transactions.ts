@@ -154,7 +154,7 @@ export default class Transaction {
     }
 
     static async create(userId: number, attributes: Partial<Transaction>): Promise<Transaction> {
-        const entity = Transaction.repo().create({ ...attributes, userId });
+        const entity = Transaction.repo().create({ ...attributes, id: undefined, userId });
         return await Transaction.repo().save(entity);
     }
 

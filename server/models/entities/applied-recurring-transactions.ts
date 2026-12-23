@@ -147,6 +147,7 @@ export default class AppliedRecurringTransaction {
 
         const appliedRecurringTransaction = AppliedRecurringTransaction.repo().create({
             ...attributes,
+            id: undefined,
             userId,
         });
         return await AppliedRecurringTransaction.repo().save(appliedRecurringTransaction);
