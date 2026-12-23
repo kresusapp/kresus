@@ -1,22 +1,14 @@
 import type express from 'express';
 import { asyncErr, KError } from '../helpers';
 
-import getEmailer from '../lib/emailer';
 import getNotifier from '../lib/notifications';
 import { resetTranslator } from '../lib/translator';
 import { Setting } from '../models';
-import { APPRISE_URL, EMAIL_RECIPIENT, LOCALE } from '../shared/settings';
+import { APPRISE_URL, LOCALE } from '../shared/settings';
 import type { IdentifiedRequest } from './routes';
 
 function postSave(userId: number, key: string, value: string) {
     switch (key) {
-        case EMAIL_RECIPIENT: {
-            const emailSender = getEmailer();
-            if (emailSender !== null) {
-                emailSender.forceReinit(value);
-            }
-            break;
-        }
         case APPRISE_URL: {
             const notifier = getNotifier(userId);
             if (notifier !== null) {

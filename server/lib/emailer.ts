@@ -18,24 +18,11 @@ interface SendOptions {
     html?: string;
 }
 
+// Note: there is a single emailer for the whole instance, shared by all the users. It must not
+// keep any per-user state (like a recipient address): see `sendToUser`.
 export class Emailer {
     fromEmail: string | null = null;
-    toEmail: string | null = null;
     transport: Mail | null = null;
-
-    forceReinit(recipientEmail: string) {
-        this.toEmail = recipientEmail;
-    }
-
-    async ensureInit(userId: number) {
-        if (this.toEmail) {
-            return;
-        }
-        log.info('Reinitializing email recipient...');
-        const recipientEmail = (await Setting.findOrCreateDefault(userId, EMAIL_RECIPIENT)).value;
-        this.forceReinit(recipientEmail);
-        log.info('Done!');
-    }
 
     constructor() {
         if (!isEmailEnabled()) {
@@ -88,19 +75,18 @@ export class Emailer {
         }
 
         return new Promise((accept, reject) => {
-            const toEmail = opts.to || this.toEmail;
-            if (!toEmail) {
-                log.warn('No destination email defined, aborting.');
-                return accept(null);
-            }
-
             const mailOpts = {
                 from: opts.from,
-                to: toEmail,
+                to: opts.to,
                 subject: opts.subject,
                 text: opts.content || '',
                 html: opts.html,
             };
+
+            if (!mailOpts.to) {
+                log.warn('No destination email defined, aborting.');
+                return accept(null);
+            }
 
             log.info(
                 'About to send email. Metadata:',
@@ -122,8 +108,15 @@ export class Emailer {
         });
     }
 
-    async sendToUser(userId: number, opts: SendOptions) {
-        await this.ensureInit(userId);
+    // Sends an email to the given user, at the recipient address from their own settings. The
+    // address is read on every call, so that a user's emails never go to another user.
+    async sendToUser(userId: number, opts: Omit<SendOptions, 'to'>) {
+        const recipient = (await Setting.findOrCreateDefault(userId, EMAIL_RECIPIENT)).value;
+        if (!recipient) {
+            log.warn(`No email recipient defined for user ${userId}, not sending email.`);
+            return;
+        }
+
         assert(
             this.fromEmail !== null,
             'fromEmail must have been initialized before sending emails'
@@ -135,7 +128,7 @@ export class Emailer {
         if (!opts.content && !opts.html) {
             return log.warn('Emailer.send misuse: content/html is required');
         }
-        await this._send(opts);
+        await this._send({ ...opts, to: recipient });
     }
 
     async sendTestEmail(userId: number, recipientEmail: string) {
