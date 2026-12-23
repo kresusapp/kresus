@@ -274,6 +274,61 @@ describe('transactions controller', () => {
             assert.strictEqual(res.body.message, 'Not a transaction');
         });
 
+        it('should refuse an unknown account, without creating the transaction', async () => {
+            const before = await Transaction.all(USER_ID);
+            const req = makeReq({
+                userId: USER_ID,
+                body: { ...transactionPayload, accountId: checkingAccount.id + 10000 },
+            });
+            const res = makeRes();
+
+            await create(req, res);
+
+            assert.strictEqual(res.statusCode, 404);
+            assert.strictEqual(res.body.message, 'bank account not found');
+            const after = await Transaction.all(USER_ID);
+            assert.strictEqual(after.length, before.length);
+        });
+
+        it("should refuse another user's account, without creating the transaction", async () => {
+            const otherUser = await User.create({ login: 'transactions-controller-other-user' });
+            try {
+                const otherAccess = await Access.create(otherUser.id, {
+                    vendorId: 'manual',
+                    fields: [
+                        { name: 'login', value: 'login' },
+                        { name: 'password', value: 'password' },
+                    ],
+                });
+                const otherAccount = await Account.create(otherUser.id, {
+                    accessId: otherAccess.id,
+                    vendorAccountId: 'transactions-controller-other-account',
+                    label: 'Other account',
+                    initialBalance: 0,
+                    importDate: new Date(),
+                    lastCheckDate: new Date(),
+                });
+
+                const before = await Transaction.all(USER_ID);
+                const req = makeReq({
+                    userId: USER_ID,
+                    body: { ...transactionPayload, accountId: otherAccount.id },
+                });
+                const res = makeRes();
+
+                await create(req, res);
+
+                assert.strictEqual(res.statusCode, 404);
+                assert.strictEqual(res.body.message, 'bank account not found');
+                const after = await Transaction.all(USER_ID);
+                assert.strictEqual(after.length, before.length);
+                assert.strictEqual((await Transaction.all(otherUser.id)).length, 0);
+            } finally {
+                // Destroying the user cascades the deletion of all their data.
+                await User.destroy(otherUser.id);
+            }
+        });
+
         it('should refuse an unknown category', async () => {
             const req = makeReq({
                 userId: USER_ID,

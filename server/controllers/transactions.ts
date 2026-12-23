@@ -1,5 +1,5 @@
 import type express from 'express';
-import { asyncErr, KError, UNKNOWN_TRANSACTION_TYPE } from '../helpers';
+import { asyncErr, KError, UNKNOWN_TRANSACTION_TYPE, unwrap } from '../helpers';
 import { isKnownTransactionTypeName } from '../lib/transaction-types';
 import { Account, Category, Transaction } from '../models';
 import type { IdentifiedRequest, PreloadedRequest } from './routes';
@@ -182,6 +182,12 @@ export async function create(req: IdentifiedRequest<Transaction>, res: express.R
             throw new KError('Not a transaction', 400);
         }
 
+        // The account might exist but the foreign key only ensures the account exists,
+        // not that it belongs to the current user, so we need to check it properly first.
+        if (!(await Account.exists(userId, transaction.accountId))) {
+            throw new KError('bank account not found', 404);
+        }
+
         if (typeof transaction.categoryId !== 'undefined' && transaction.categoryId !== null) {
             const found = await Category.find(userId, transaction.categoryId);
             if (!found) {
@@ -205,10 +211,7 @@ export async function create(req: IdentifiedRequest<Transaction>, res: express.R
         const newTransaction = await Transaction.create(userId, transaction);
 
         // Send back the transaction as well as the (possibly) updated account balance.
-        const account = await Account.find(userId, newTransaction.accountId);
-        if (!account) {
-            throw new KError('bank account not found', 404);
-        }
+        const account = unwrap(await Account.find(userId, newTransaction.accountId));
 
         res.status(201).json({
             transaction: newTransaction,
