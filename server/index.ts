@@ -2,7 +2,7 @@ import express from 'express';
 import basicAuth from 'express-basic-auth';
 import log4js from 'log4js';
 import routes from './controllers/routes';
-import { makeUrlPrefixRegExp } from './helpers';
+import { stripUrlPrefix } from './helpers';
 import init from './init';
 import { User } from './models';
 
@@ -14,7 +14,6 @@ async function start() {
 
     // Middleware for removing the url prefix, if it's set.
     if (process.kresus.urlPrefix !== '/') {
-        const rootRegexp = makeUrlPrefixRegExp(process.kresus.urlPrefix);
         // We use a trick here, by having something that rewrites the URL by
         // removing the URL prefix if it was set.
         //
@@ -22,13 +21,15 @@ async function start() {
         // the URL prefix, this would work; so make sure to return 404 on these
         // accesses, to avoid hard-to-debug situations.
         app.use((req, res, next) => {
+            const url = stripUrlPrefix(req.url, process.kresus.urlPrefix);
+
             // Safeguard against misuses.
-            if (!req.url.startsWith(process.kresus.urlPrefix)) {
+            if (url === null) {
                 res.status(404).end();
                 return;
             }
-            req.url = req.url.replace(rootRegexp, '/');
-            return next();
+            req.url = url;
+            next();
         });
     }
 

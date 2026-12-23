@@ -238,8 +238,23 @@ export function checkMinimalWoobVersion(version: string | null): boolean {
     );
 }
 
-export function makeUrlPrefixRegExp(urlPrefix: string): RegExp {
-    return new RegExp(`^${urlPrefix}/?`);
+// Returns the given URL with the URL prefix removed, or null if the URL is not under the prefix.
+// The prefix is expected to be normalized, as the config does it: a leading slash, no trailing
+// slash, and '/' if no prefix is set.
+export function stripUrlPrefix(url: string, urlPrefix: string): string | null {
+    if (urlPrefix === '/') {
+        return url;
+    }
+    if (url === urlPrefix) {
+        return '/';
+    }
+    if (url.startsWith(`${urlPrefix}/`)) {
+        return url.slice(urlPrefix.length);
+    }
+    if (url.startsWith(`${urlPrefix}?`)) {
+        return `/${url.slice(urlPrefix.length)}`;
+    }
+    return null;
 }
 
 export type CurrencyFormatter = (value: number) => string;

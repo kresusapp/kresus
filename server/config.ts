@@ -210,6 +210,8 @@ const OPTIONS: {
         configPath: 'config.kresus.url_prefix',
         defaultVal: '',
         processPath: 'urlPrefix',
+        // Normalizes the prefix to a leading slash and no trailing slash, e.g. 'money/' -> '/money'.
+        // Note: an empty prefix becomes '/'.
         cleanupAction: (prefix: any | null) => path.posix.resolve('/', prefix),
         doc: `The directory prefix in the URL, if Kresus is to be served from a
         subdirectory. For instance, if your website is hosted at example.com
