@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import { promisify } from 'node:util';
 import type express from 'express';
-import { asyncErr, KError } from '../helpers';
-import { Access, Account, User } from '../models';
+import { asyncErr } from '../helpers';
+import { Access, Account } from '../models';
 
-import { obfuscateEmails, obfuscateKeywords, obfuscatePasswords } from './helpers';
+import { assertIsAdmin, obfuscateEmails, obfuscateKeywords, obfuscatePasswords } from './helpers';
 import type { IdentifiedRequest } from './routes';
 
 const readFile = promisify(fs.readFile);
@@ -13,11 +13,7 @@ const writeFile = promisify(fs.writeFile);
 export async function getLogs(req: IdentifiedRequest<any>, res: express.Response) {
     try {
         const { id: userId } = req.user;
-        const user = await User.find(userId);
-
-        if (!user?.isAdmin) {
-            throw new KError('Administration rights are required', 403);
-        }
+        await assertIsAdmin(userId);
 
         let logs = await readFile(process.kresus.logFilePath, 'utf-8');
         const sensitiveKeywords: Set<string> = new Set();
@@ -70,11 +66,7 @@ export async function getLogs(req: IdentifiedRequest<any>, res: express.Response
 export async function clearLogs(req: IdentifiedRequest<any>, res: express.Response) {
     try {
         const { id: userId } = req.user;
-        const user = await User.find(userId);
-
-        if (!user?.isAdmin) {
-            throw new KError('Administration rights are required', 403);
-        }
+        await assertIsAdmin(userId);
 
         await writeFile(process.kresus.logFilePath, '');
         res.status(200).end();

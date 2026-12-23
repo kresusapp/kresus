@@ -1,27 +1,35 @@
 import regexEscape from 'regex-escape';
 import { DEFAULT_ACCOUNT_ID } from '../../shared/settings';
 import type { BankVendor, DuplicatesPairList } from '../../shared/types';
-import { assert, makeLogger } from '../helpers';
+import { assert, KError, makeLogger } from '../helpers';
 import { ConfigGhostSettings, type InstancePropertiesType } from '../lib/instance';
-import type {
-    Account,
-    Alert,
-    AppliedRecurringTransaction,
-    Budget,
-    Category,
-    RecurringTransaction,
-    Setting,
-    Transaction,
-    TransactionRule,
-    TransactionRuleAction,
-    TransactionRuleCondition,
+import {
+    type Account,
+    type Alert,
+    type AppliedRecurringTransaction,
+    type Budget,
+    type Category,
+    type RecurringTransaction,
+    type Setting,
+    type Transaction,
+    type TransactionRule,
+    type TransactionRuleAction,
+    type TransactionRuleCondition,
+    type View,
     User,
-    View,
 } from '../models';
 import DefaultSettings from '../shared/default-settings';
 import { conditionTypesList } from './rules';
 
 const log = makeLogger('controllers/helpers');
+
+// Throws a 403 error if the given user is not an administrator of the instance.
+export async function assertIsAdmin(userId: number): Promise<void> {
+    const user = await User.find(userId);
+    if (!user?.isAdmin) {
+        throw new KError('Administration rights are required', 403);
+    }
+}
 
 export type Remapping = { [key: number]: number };
 

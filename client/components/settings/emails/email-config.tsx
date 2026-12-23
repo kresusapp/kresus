@@ -5,10 +5,12 @@ import { translate as $t, notify } from '../../../helpers';
 import { useGenericError, useNotifyError } from '../../../hooks';
 import { useKresusDispatch, useKresusState } from '../../../store';
 import * as backend from '../../../store/backend';
+import { getCurrentUser } from '../../../store/global';
 import * as InstanceStore from '../../../store/instance';
 import * as SettingsStore from '../../../store/settings';
 import { Form } from '../../ui';
 import ClearableInput from '../../ui/clearable-input';
+import DisplayIf from '../../ui/display-if';
 import LoadingButton from '../../ui/loading-button';
 
 const SendTestButton = (props: { onClick: () => Promise<any>; disabled: boolean }) => {
@@ -40,6 +42,9 @@ const EmailConfig = () => {
     );
 
     const [email, setEmail] = useState<string | null>(initialEmail);
+
+    const currentUser = getCurrentUser();
+    const isAdmin = currentUser ? currentUser.isAdmin : false;
 
     const dispatch = useKresusDispatch();
     const handleSubmit = useGenericError(
@@ -78,7 +83,10 @@ const EmailConfig = () => {
             </Form.Input>
 
             <Form.Toolbar align="right">
-                <SendTestButton onClick={handleSendTestEmail} disabled={!email} />
+                {/* Only administrators can make the instance send an email to any address. */}
+                <DisplayIf condition={isAdmin}>
+                    <SendTestButton onClick={handleSendTestEmail} disabled={!email} />
+                </DisplayIf>
                 <button type="submit" className="btn primary">
                     {$t('client.settings.submit')}
                 </button>

@@ -6,6 +6,7 @@ import { Setting } from '../models';
 import * as woob from '../providers/woob';
 import { WOOB_NOT_INSTALLED } from '../shared/errors.json';
 import { DEMO_MODE } from '../shared/settings';
+import { assertIsAdmin } from './helpers';
 import type { IdentifiedRequest } from './routes';
 
 export async function getWoobVersion(_req: express.Request, res: express.Response) {
@@ -35,6 +36,9 @@ export async function updateWoob(_req: express.Request, res: express.Response) {
 export async function testEmail(req: IdentifiedRequest<void>, res: express.Response) {
     try {
         const { id: userId } = req.user;
+
+        // Only administrators can make the instance send an email to an arbitrary address.
+        await assertIsAdmin(userId);
 
         const { email } = req.body;
         if (!email) {
