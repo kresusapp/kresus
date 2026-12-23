@@ -17,6 +17,10 @@ export const makeRes = () => {
             return this;
         },
 
+        type() {
+            return this;
+        },
+
         send(payload) {
             this.body = payload;
             return this;

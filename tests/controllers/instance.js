@@ -49,4 +49,30 @@ describe('administration rights', () => {
             assert.strictEqual(res.statusCode, 400);
         });
     });
+
+    describe('logs', () => {
+        it('should refuse to show the logs to a non-administrator', async () => {
+            const res = await call(getLogs, nonAdminId);
+
+            assert.strictEqual(res.statusCode, 403);
+        });
+
+        it('should show the logs to an administrator', async () => {
+            const res = await call(getLogs, adminId);
+
+            assert.strictEqual(res.statusCode, 200);
+        });
+
+        it('should refuse to clear the logs for a non-administrator', async () => {
+            const res = await call(clearLogs, nonAdminId);
+
+            assert.strictEqual(res.statusCode, 403);
+        });
+
+        it('should clear the logs for an administrator', async () => {
+            const res = await call(clearLogs, adminId);
+
+            assert.strictEqual(res.statusCode, 200);
+        });
+    });
 });
