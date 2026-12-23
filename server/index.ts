@@ -24,8 +24,8 @@ async function start() {
         app.use((req, res, next) => {
             // Safeguard against misuses.
             if (!req.url.startsWith(process.kresus.urlPrefix)) {
-                res.status(404);
-                return false;
+                res.status(404).end();
+                return;
             }
             req.url = req.url.replace(rootRegexp, '/');
             return next();
