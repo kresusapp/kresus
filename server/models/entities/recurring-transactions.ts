@@ -9,6 +9,7 @@ import {
 import { assert, UNKNOWN_TRANSACTION_TYPE, unwrap } from '../../helpers';
 import { getRepository } from '..';
 import { ForceNumericColumn } from '../helpers';
+import { isValidListOfMonths } from '../../shared/validators';
 
 import Account from './accounts';
 import AppliedRecurringTransaction from './applied-recurring-transactions';
@@ -67,16 +68,6 @@ export default class RecurringTransaction {
     // starting from 1 to 12, separated by a semicolon (ex: '1;3;12').
     @Column('varchar', { nullable: false, default: "'all'" })
     listOfMonths!: string;
-
-    // Static methods.
-
-    static isValidListOfMonths(list: string): boolean {
-        if (list === 'all') {
-            return true;
-        }
-
-        return /^[1-9][0-2]?(?:;[1-9][0-2]?)*$/.test(list);
-    }
 
     // Returns a non cryptographically-secure hash, for quick comparisons.
     static easyHash(rt: Partial<RecurringTransaction>): string {
@@ -139,7 +130,7 @@ export default class RecurringTransaction {
         );
         assert(
             typeof attributes.listOfMonths === 'string' &&
-                RecurringTransaction.isValidListOfMonths(attributes.listOfMonths),
+                isValidListOfMonths(attributes.listOfMonths),
             'recurring transaction must have a valid list of months'
         );
 

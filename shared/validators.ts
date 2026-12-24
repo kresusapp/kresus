@@ -83,3 +83,11 @@ export function checkBudget(budget: SharedBudget) {
 
     return null;
 }
+
+export function isValidListOfMonths(list: string): boolean {
+    if (list === 'all') {
+        return true;
+    }
+
+    return /^[1-9][0-2]?(?:;[1-9][0-2]?)*$/.test(list);
+}

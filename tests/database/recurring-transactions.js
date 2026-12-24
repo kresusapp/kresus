@@ -144,26 +144,6 @@ describe('RecurringTransaction model API', () => {
             const all = await RecurringTransaction.all(USER_ID);
             assert.strictEqual(all.length, 0);
         });
-
-        it('Validation of a months list should return the right state', () => {
-            assert.strictEqual(RecurringTransaction.isValidListOfMonths('all'), true);
-            assert.strictEqual(
-                RecurringTransaction.isValidListOfMonths('1;2;3;4;5;6;7;8;9;10;11;12'),
-                true
-            );
-            assert.strictEqual(RecurringTransaction.isValidListOfMonths('1;12'), true);
-            assert.strictEqual(RecurringTransaction.isValidListOfMonths('10'), true);
-
-            assert.strictEqual(RecurringTransaction.isValidListOfMonths('ALL'), false);
-            assert.strictEqual(
-                RecurringTransaction.isValidListOfMonths('0;2;3;4;5;6;7;8;9;10;11;12'),
-                false
-            );
-            assert.strictEqual(
-                RecurringTransaction.isValidListOfMonths('1;2;3;4;5;6;7;8;9;10;11;13'),
-                false
-            );
-        });
     });
 
     describe('AppliedRecurringTransaction creation/deletion/retrieval', () => {

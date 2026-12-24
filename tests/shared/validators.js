@@ -4,6 +4,7 @@ import {
     hasForbiddenField,
     hasForbiddenOrMissingField,
     hasMissingField,
+    isValidListOfMonths,
 } from '../../shared/validators';
 
 const objectToCheck = {
@@ -58,5 +59,20 @@ describe('hasForbiddenOrMissingField', () => {
     });
     it('should return null if the list of properties of the object and the list of property names match.', () => {
         assert.strictEqual(hasForbiddenOrMissingField(objectToCheck, listOfProps), null);
+    });
+});
+
+describe('isValidListOfMonths', () => {
+    it('should accept all the months, or a list of months from 1 to 12', () => {
+        assert.strictEqual(isValidListOfMonths('all'), true);
+        assert.strictEqual(isValidListOfMonths('1;2;3;4;5;6;7;8;9;10;11;12'), true);
+        assert.strictEqual(isValidListOfMonths('1;12'), true);
+        assert.strictEqual(isValidListOfMonths('10'), true);
+    });
+
+    it('should refuse invalid lists', () => {
+        assert.strictEqual(isValidListOfMonths('ALL'), false);
+        assert.strictEqual(isValidListOfMonths('0;2;3;4;5;6;7;8;9;10;11;12'), false);
+        assert.strictEqual(isValidListOfMonths('1;2;3;4;5;6;7;8;9;10;11;13'), false);
     });
 });

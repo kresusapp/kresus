@@ -1,7 +1,11 @@
 import type express from 'express';
 import { asString, asyncErr, KError } from '../helpers';
 import { Account, RecurringTransaction } from '../models';
-import { hasForbiddenField, hasForbiddenOrMissingField } from '../shared/validators';
+import {
+    hasForbiddenField,
+    hasForbiddenOrMissingField,
+    isValidListOfMonths,
+} from '../shared/validators';
 import type { IdentifiedRequest, PreloadedRequest } from './routes';
 
 // The fields a user can set when creating or updating a recurring transaction.
@@ -61,7 +65,7 @@ export async function create(req: IdentifiedRequest<any>, res: express.Response)
             throw new KError(error, 400);
         }
 
-        if (!RecurringTransaction.isValidListOfMonths(req.body.listOfMonths)) {
+        if (!isValidListOfMonths(req.body.listOfMonths)) {
             throw new KError('Invalid listOfMonths attribute', 400);
         }
 
@@ -97,7 +101,7 @@ export async function update(req: PreloadedRequest<RecurringTransaction>, res: e
 
         if (
             typeof fields.listOfMonths !== 'undefined' &&
-            !RecurringTransaction.isValidListOfMonths(fields.listOfMonths)
+            !isValidListOfMonths(fields.listOfMonths)
         ) {
             throw new KError('Invalid listOfMonths attribute', 400);
         }
