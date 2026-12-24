@@ -1,8 +1,11 @@
 import type express from 'express';
 import { asString, asyncErr, KError } from '../helpers';
 import { Account, RecurringTransaction } from '../models';
-import { hasForbiddenOrMissingField } from '../shared/validators';
+import { hasForbiddenField, hasForbiddenOrMissingField } from '../shared/validators';
 import type { IdentifiedRequest, PreloadedRequest } from './routes';
+
+// The fields a user can set when creating or updating a recurring transaction.
+const EDITABLE_FIELDS = ['label', 'type', 'amount', 'dayOfMonth', 'listOfMonths'] as const;
 
 export async function preload(
     req: IdentifiedRequest<RecurringTransaction>,
@@ -53,13 +56,7 @@ export async function create(req: IdentifiedRequest<any>, res: express.Response)
         if (isNaN(accountId)) {
             throw new KError('Invalid account id', 400);
         }
-        const error = hasForbiddenOrMissingField(req.body, [
-            'label',
-            'type',
-            'amount',
-            'dayOfMonth',
-            'listOfMonths',
-        ]);
+        const error = hasForbiddenOrMissingField(req.body, EDITABLE_FIELDS);
         if (error) {
             throw new KError(error, 400);
         }
@@ -84,10 +81,31 @@ export async function update(req: PreloadedRequest<RecurringTransaction>, res: e
     try {
         const { id: userId } = req.user;
         const { recurringTransaction } = req.preloaded;
+
+        const { id, accountId, ...fields } = req.body;
+        if (typeof id !== 'undefined' && id !== recurringTransaction.id) {
+            throw new KError("can't change the id of a recurring transaction", 400);
+        }
+        if (typeof accountId !== 'undefined' && accountId !== recurringTransaction.accountId) {
+            throw new KError("can't move a recurring transaction to another account", 400);
+        }
+
+        const error = hasForbiddenField(fields, EDITABLE_FIELDS);
+        if (error) {
+            throw new KError(error, 400);
+        }
+
+        if (
+            typeof fields.listOfMonths !== 'undefined' &&
+            !RecurringTransaction.isValidListOfMonths(fields.listOfMonths)
+        ) {
+            throw new KError('Invalid listOfMonths attribute', 400);
+        }
+
         const newAccountRecurringTransaction = await RecurringTransaction.update(
             userId,
             recurringTransaction.id,
-            req.body
+            fields
         );
 
         res.status(200).json(newAccountRecurringTransaction);

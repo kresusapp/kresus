@@ -5,7 +5,7 @@ import type { SharedAlert, SharedBudget } from './types';
 // Returns an error description if a property is missing, or null if all the properties exist.
 export function hasMissingField(
     object: Record<string, unknown>,
-    allowedFieldNames: string[]
+    allowedFieldNames: readonly string[]
 ): null | string {
     for (const name of allowedFieldNames) {
         if (!object.hasOwnProperty(name)) {
@@ -20,7 +20,7 @@ export function hasMissingField(
 // or null if all the properties of the object are allowed.
 export function hasForbiddenField(
     object: Record<string, unknown>,
-    allowedFieldNames: string[]
+    allowedFieldNames: readonly string[]
 ): null | string {
     for (const key of Object.keys(object)) {
         if (!allowedFieldNames.includes(key)) {
@@ -34,7 +34,7 @@ export function hasForbiddenField(
 // allowedFieldNames. Returns an error description if there's one, or null otherwise.
 export function hasForbiddenOrMissingField(
     object: Record<string, unknown>,
-    allowedFieldNames: string[]
+    allowedFieldNames: readonly string[]
 ): null | string {
     return (
         hasMissingField(object, allowedFieldNames) || hasForbiddenField(object, allowedFieldNames)
