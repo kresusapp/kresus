@@ -84,10 +84,13 @@ export function checkBudget(budget: SharedBudget) {
     return null;
 }
 
+// Checks that the given list of months is either 'all', or a list of month numbers (from 1 to 12)
+// separated by semicolons, e.g. '1;4;7;10'.
 export function isValidListOfMonths(list: string): boolean {
     if (list === 'all') {
         return true;
     }
 
-    return /^[1-9][0-2]?(?:;[1-9][0-2]?)*$/.test(list);
+    const month = '(?:[1-9]|1[0-2])';
+    return new RegExp(`^${month}(?:;${month})*$`).test(list);
 }

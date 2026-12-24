@@ -72,7 +72,17 @@ describe('isValidListOfMonths', () => {
 
     it('should refuse invalid lists', () => {
         assert.strictEqual(isValidListOfMonths('ALL'), false);
+        assert.strictEqual(isValidListOfMonths(''), false);
+        assert.strictEqual(isValidListOfMonths('1;'), false);
+        assert.strictEqual(isValidListOfMonths('1,2'), false);
         assert.strictEqual(isValidListOfMonths('0;2;3;4;5;6;7;8;9;10;11;12'), false);
         assert.strictEqual(isValidListOfMonths('1;2;3;4;5;6;7;8;9;10;11;13'), false);
+    });
+
+    it('should refuse months which do not exist', () => {
+        for (const month of ['20', '21', '22', '30', '32', '92']) {
+            assert.strictEqual(isValidListOfMonths(month), false, `month ${month}`);
+            assert.strictEqual(isValidListOfMonths(`1;${month}`), false, `month ${month}`);
+        }
     });
 });
