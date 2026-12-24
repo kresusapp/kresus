@@ -10,6 +10,7 @@ import {
     bankCustomFieldsMapBuilder,
     type CustomFieldMap,
     customFieldsContainCredentials,
+    isLoginField,
 } from './new-access-form';
 
 export interface CredentialsFormProps {
@@ -69,8 +70,8 @@ const CredentialsForm = (props: CredentialsFormProps) => {
 
         if (!noCredentials) {
             assert(
-                customFieldsArray.some(f => f.name === 'login' && !!f.value),
-                'login must be set'
+                customFieldsArray.some(f => isLoginField(f.name) && !!f.value),
+                'login or username must be set'
             );
             assert(
                 customFieldsArray.some(f => f.name === 'password' && !!f.value),

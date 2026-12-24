@@ -50,8 +50,15 @@ export const areCustomFieldsValid = (bankDesc: Bank, customFieldValues: CustomFi
     return true;
 };
 
+// Some banks have a 'login' field and some others 'username'. The woob provider
+// passes both anyway but on the client-side only a 'username' field is possible.
+export const isLoginField = (name: string) => name === 'login' || name === 'username';
+
 export const customFieldsContainCredentials = (customFieldValues: CustomFieldMap) => {
-    return !!customFieldValues.login && !!customFieldValues.password;
+    return (
+        Object.entries(customFieldValues).some(([name, value]) => isLoginField(name) && !!value) &&
+        !!customFieldValues.password
+    );
 };
 
 export function bankCustomFieldsMapBuilder(bankDesc: Bank): CustomFieldMap | null {
@@ -135,8 +142,8 @@ const NewAccessForm = (props: {
 
             if (!bankDesc.noCredentials) {
                 assert(
-                    arrayCustomFields.some(f => f.name === 'login' && !!f.value),
-                    'login must be set'
+                    arrayCustomFields.some(f => isLoginField(f.name) && !!f.value),
+                    'login or username must be set'
                 );
                 assert(
                     arrayCustomFields.some(f => f.name === 'password' && !!f.value),
