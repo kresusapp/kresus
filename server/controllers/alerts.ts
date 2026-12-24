@@ -1,7 +1,7 @@
 import type express from 'express';
 import { asyncErr, KError } from '../helpers';
 import { Account, Alert } from '../models';
-import { checkAlert } from '../shared/validators';
+import { checkAlert, hasForbiddenField } from '../shared/validators';
 
 import type { IdentifiedRequest, PreloadedRequest } from './routes';
 
@@ -70,20 +70,25 @@ export async function update(req: PreloadedRequest<Alert>, res: express.Response
     try {
         const { id: userId } = req.user;
         const { alert } = req.preloaded;
-        let newAlert = req.body;
+        const fields = req.body;
 
-        if (typeof newAlert.type !== 'undefined') {
+        if (typeof fields.type !== 'undefined') {
             throw new KError("can't update an alert type", 400);
         }
 
-        newAlert = Object.assign({}, alert, newAlert);
+        // Only these fields can be updated: changing the user or the account of an alert would
+        // allow moving it to another user's data.
+        const error = hasForbiddenField(fields, ['frequency', 'limit', 'order']);
+        if (error) {
+            throw new KError(error, 400);
+        }
 
-        const validationError = checkAlert(newAlert);
+        const validationError = checkAlert(Object.assign({}, alert, fields));
         if (validationError) {
             throw new KError(validationError, 400);
         }
 
-        newAlert = await Alert.update(userId, alert.id, req.body);
+        const newAlert = await Alert.update(userId, alert.id, fields);
         res.status(200).json(newAlert);
     } catch (err) {
         asyncErr(res, err, 'when updating a bank alert');
